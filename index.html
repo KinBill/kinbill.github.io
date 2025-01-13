@@ -1,0 +1,153 @@
+<html>
+
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <title>核心计算</title>
+    <script>
+        const combinations = [];
+        function onLoad() {
+            const inputField = document.getElementById("numberInput");
+            const outputDiv = document.getElementById("output");
+            inputField.addEventListener("keypress", function (event) {
+                if (event.key === "Enter") {
+                    const inputValue = inputField.value;
+                    if (inputValue.length < 3) {
+                        alert("请输入3位数字");
+                        return;
+                    }
+                    if(isPositiveInteger(inputValue) === false ) { 
+                        alert("请输入数字");
+                        inputField.value = ""; // 清空输入框
+                        return;
+                    }
+                    combinations.push(inputValue);
+                    outputDiv.textContent = combinations.join(", ");
+                    inputField.value = ""; // 清空输入框
+                }
+            });
+        }
+        window.onload = onLoad;
+
+        const isPositiveInteger = (value) => {
+            const regex = /^[1-9]\d*$/; // 匹配正整数
+            return regex.test(value);
+        }
+
+        // const combinations = ["132", "215", "652", "645", "612", "563", "142", "125", "342", "352", "234", "652"];
+        const calc = () => {
+            const result = findCombinations(combinations);
+            const displayDiv = document.getElementById("arrayDisplay");
+            if (result.length == 0) {
+                console.log("没有有效的组合");
+                console.log("需要生成的排列组合：");
+                const numbers = [1, 2, 3, 4, 5, 6]; // 6个数字
+                const permutations = [];
+                generatePermutations(numbers, [], permutations, 3);
+                const resultList = [];
+                // 打印所有排列组合
+                for (const permutation of permutations) {
+                    const mutableList = [...combinations]; // 假设 combinations 是一个已定义的数组
+                    mutableList.push(permutation);
+                    const res = findCombinations(mutableList);
+                    if (res.length > 0) {
+                        resultList.push(permutation);
+                    }
+                }
+                displayDiv.innerHTML = "没有有效的组合\n需要的组合：" + resultList.join(", ");
+                // console.log(resultList)
+            } else {
+                displayDiv.innerHTML = "有效的组合：" + result.join(", ");
+            }
+        }
+
+        const generatePermutations = (nums, current, result, length) => {
+            if (current.length === length) {
+                result.push(current.join("")); // 将当前排列转换为字符串并添加到结果中
+                return;
+            }
+
+            for (let i = 0; i < nums.length; i++) {
+                if (current.includes(nums[i])) continue; // 确保不重复选择
+                current.push(nums[i]);
+                generatePermutations(nums, current, result, length);
+                current.pop(); // 回溯
+            }
+        }
+
+        const isValidGroup = (a, b, c, d, validGroups) => {
+            const countMap = new Map();
+
+            // 统计字符出现的次数
+            (a + b + c + d).split('').forEach(ch => {
+                countMap.set(ch, (countMap.get(ch) || 0) + 1);
+            });
+
+            const requiredElements = new Set([a, b, c, d]);
+
+            // 检查每个字符是否恰好出现两次，并确保其他组合的第一个字符不等于第一个组合的第一个字符
+            const allCountsValid = Array.from(countMap.values()).every(count => count === 2);
+            const firstCharsDifferent = new Set([a[0], b[0], c[0], d[0]]).size === 4;
+
+            const noOverlapWithValidGroups = validGroups.every(group => {
+                return !requiredElements.has(group[0]) && !requiredElements.has(group[1]) &&
+                    !requiredElements.has(group[2]) && !requiredElements.has(group[3]);
+            });
+
+            return allCountsValid && firstCharsDifferent && noOverlapWithValidGroups;
+        }
+
+        const findCombinations = (combinations) => {
+            const validGroups = [];
+
+            for (let i = 0; i < combinations.length; i++) {
+                const first = combinations[i];
+                const firstSet = new Set(first);
+
+                // 确保第一个组合中的字符是唯一的
+                if (firstSet.size < first.length) {
+                    continue; // 如果有重复字符，跳过
+                }
+
+                for (let j = 0; j < combinations.length; j++) {
+                    if (i === j) continue; // Skip the same index
+                    const second = combinations[j];
+                    for (let k = 0; k < combinations.length; k++) {
+                        if (k === i || k === j) continue; // Skip the same indices
+                        const third = combinations[k];
+                        for (let l = 0; l < combinations.length; l++) {
+                            if (l === i || l === j || l === k) continue; // Skip the same indices
+                            const fourth = combinations[l];
+
+                            // 检查组合是否有效
+                            if (isValidGroup(first, second, third, fourth, validGroups)) {
+                                validGroups.push([first, second, third, fourth]);
+                            }
+                        }
+                    }
+                }
+            }
+            return validGroups;
+        }
+        const reset = () => {
+            const outputDiv = document.getElementById("output");
+            combinations.splice(0, combinations.length)
+            outputDiv.textContent = "";
+        }
+    </script>
+</head>
+
+<body>
+    <div id="output"></div>
+    <input id="numberInput" placeholder="输入数字按回车键" maxlength="3" /><button onclick="calc()">计算</button>
+    <button onclick="reset()">重置</button>
+    <div id="arrayDisplay"></div>
+</body>
+<style>
+    #output {
+        margin-top: 20px;
+        font-size: 20px;
+        color: blue;
+    }
+</style>
+
+</html>
