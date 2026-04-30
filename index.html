@@ -1,153 +1,733 @@
-<html>
-
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    <title>核心计算</title>
-    <script>
-        const combinations = [];
-        function onLoad() {
-            const inputField = document.getElementById("numberInput");
-            const outputDiv = document.getElementById("output");
-            inputField.addEventListener("keypress", function (event) {
-                if (event.key === "Enter") {
-                    const inputValue = inputField.value;
-                    if (inputValue.length < 3) {
-                        alert("请输入3位数字");
-                        return;
-                    }
-                    if(isPositiveInteger(inputValue) === false ) { 
-                        alert("请输入数字");
-                        inputField.value = ""; // 清空输入框
-                        return;
-                    }
-                    combinations.push(inputValue);
-                    outputDiv.textContent = combinations.join(", ");
-                    inputField.value = ""; // 清空输入框
-                }
-            });
-        }
-        window.onload = onLoad;
-
-        const isPositiveInteger = (value) => {
-            const regex = /^[1-9]\d*$/; // 匹配正整数
-            return regex.test(value);
-        }
-
-        // const combinations = ["132", "215", "652", "645", "612", "563", "142", "125", "342", "352", "234", "652"];
-        const calc = () => {
-            const result = findCombinations(combinations);
-            const displayDiv = document.getElementById("arrayDisplay");
-            if (result.length == 0) {
-                console.log("没有有效的组合");
-                console.log("需要生成的排列组合：");
-                const numbers = [1, 2, 3, 4, 5, 6]; // 6个数字
-                const permutations = [];
-                generatePermutations(numbers, [], permutations, 3);
-                const resultList = [];
-                // 打印所有排列组合
-                for (const permutation of permutations) {
-                    const mutableList = [...combinations]; // 假设 combinations 是一个已定义的数组
-                    mutableList.push(permutation);
-                    const res = findCombinations(mutableList);
-                    if (res.length > 0) {
-                        resultList.push(permutation);
-                    }
-                }
-                displayDiv.innerHTML = "没有有效的组合\n需要的组合：" + resultList.join(", ");
-                // console.log(resultList)
-            } else {
-                displayDiv.innerHTML = "有效的组合：" + result.join(", ");
-            }
-        }
-
-        const generatePermutations = (nums, current, result, length) => {
-            if (current.length === length) {
-                result.push(current.join("")); // 将当前排列转换为字符串并添加到结果中
-                return;
-            }
-
-            for (let i = 0; i < nums.length; i++) {
-                if (current.includes(nums[i])) continue; // 确保不重复选择
-                current.push(nums[i]);
-                generatePermutations(nums, current, result, length);
-                current.pop(); // 回溯
-            }
-        }
-
-        const isValidGroup = (a, b, c, d, validGroups) => {
-            const countMap = new Map();
-
-            // 统计字符出现的次数
-            (a + b + c + d).split('').forEach(ch => {
-                countMap.set(ch, (countMap.get(ch) || 0) + 1);
-            });
-
-            const requiredElements = new Set([a, b, c, d]);
-
-            // 检查每个字符是否恰好出现两次，并确保其他组合的第一个字符不等于第一个组合的第一个字符
-            const allCountsValid = Array.from(countMap.values()).every(count => count === 2);
-            const firstCharsDifferent = new Set([a[0], b[0], c[0], d[0]]).size === 4;
-
-            const noOverlapWithValidGroups = validGroups.every(group => {
-                return !requiredElements.has(group[0]) && !requiredElements.has(group[1]) &&
-                    !requiredElements.has(group[2]) && !requiredElements.has(group[3]);
-            });
-
-            return allCountsValid && firstCharsDifferent && noOverlapWithValidGroups;
-        }
-
-        const findCombinations = (combinations) => {
-            const validGroups = [];
-
-            for (let i = 0; i < combinations.length; i++) {
-                const first = combinations[i];
-                const firstSet = new Set(first);
-
-                // 确保第一个组合中的字符是唯一的
-                if (firstSet.size < first.length) {
-                    continue; // 如果有重复字符，跳过
-                }
-
-                for (let j = 0; j < combinations.length; j++) {
-                    if (i === j) continue; // Skip the same index
-                    const second = combinations[j];
-                    for (let k = 0; k < combinations.length; k++) {
-                        if (k === i || k === j) continue; // Skip the same indices
-                        const third = combinations[k];
-                        for (let l = 0; l < combinations.length; l++) {
-                            if (l === i || l === j || l === k) continue; // Skip the same indices
-                            const fourth = combinations[l];
-
-                            // 检查组合是否有效
-                            if (isValidGroup(first, second, third, fourth, validGroups)) {
-                                validGroups.push([first, second, third, fourth]);
-                            }
-                        }
-                    }
-                }
-            }
-            return validGroups;
-        }
-        const reset = () => {
-            const outputDiv = document.getElementById("output");
-            combinations.splice(0, combinations.length)
-            outputDiv.textContent = "";
-        }
-    </script>
-</head>
-
-<body>
-    <div id="output"></div>
-    <input id="numberInput" placeholder="输入数字按回车键" maxlength="3" /><button onclick="calc()">计算</button>
-    <button onclick="reset()">重置</button>
-    <div id="arrayDisplay"></div>
-</body>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>核心掉落模拟器</title>
 <style>
-    #output {
-        margin-top: 20px;
-        font-size: 20px;
-        color: blue;
-    }
-</style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap');
 
+  :root {
+    --bg-dark: #0a0e1a; --bg-card: #111827; --bg-input: #1f2937;
+    --border: #374151;
+    --accent-cyan: #22d3ee; --accent-purple: #a78bfa;
+    --accent-red: #f87171; --accent-green: #34d399;
+    --accent-yellow: #fbbf24; --accent-orange: #fb923c;
+    --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-dim: #64748b;
+    --glow-cyan: 0 0 20px rgba(34, 211, 238, 0.3);
+    --glow-purple: 0 0 20px rgba(167, 139, 250, 0.3);
+    --glow-green: 0 0 20px rgba(52, 211, 153, 0.3);
+    --glow-yellow: 0 0 20px rgba(251, 191, 36, 0.3);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Noto Sans SC', -apple-system, sans-serif; background: var(--bg-dark); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; }
+
+  .bg-particles { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .bg-particles .particle { position: absolute; width: 3px; height: 3px; border-radius: 50%; opacity: 0.3; animation: float 15s infinite ease-in-out; }
+  @keyframes float { 0%,100% { transform: translateY(0) translateX(0); opacity: 0.1; } 50% { transform: translateY(-100px) translateX(50px); opacity: 0.4; } }
+
+  .hero { position: relative; padding: 40px 20px 30px; text-align: center; background: linear-gradient(180deg, rgba(34,211,238,0.06) 0%, transparent 100%); border-bottom: 1px solid var(--border); }
+  .hero::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 600px; height: 150px; background: radial-gradient(ellipse at center, rgba(167,139,250,0.12) 0%, transparent 70%); pointer-events: none; }
+  .hero h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 4px; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; }
+  .hero p { color: var(--text-secondary); font-size: 0.85rem; letter-spacing: 2px; }
+
+  .container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 30px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; transition: border-color 0.3s; }
+  .card:hover { border-color: rgba(34,211,238,0.25); }
+  .card-title { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .card-title .icon { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+  .card-title h2 { font-size: 1rem; font-weight: 700; letter-spacing: 0.5px; }
+  .card-title .sub { font-size: 0.7rem; color: var(--text-dim); margin-top: 2px; }
+
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .config-item { background: var(--bg-input); border-radius: 10px; padding: 12px; border: 1px solid transparent; transition: border-color 0.2s; }
+  .config-item:hover { border-color: var(--border); }
+  .config-item label { display: block; font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .config-item input, .config-item select { width: 100%; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); font-size: 0.82rem; padding: 7px 10px; font-family: inherit; outline: none; transition: border-color 0.2s; }
+  .config-item input:focus, .config-item select:focus { border-color: var(--accent-cyan); }
+  .config-item .hint { font-size: 0.62rem; color: var(--text-dim); margin-top: 4px; }
+
+  .type-enhance .icon { background: rgba(34,211,238,0.15); }
+  .type-enhance h2 { color: var(--accent-cyan); }
+  .type-skill .icon { background: rgba(167,139,250,0.15); }
+  .type-skill h2 { color: var(--accent-purple); }
+
+  .core-items { display: flex; flex-direction: column; gap: 8px; }
+  .core-item { display: grid; grid-template-columns: 90px 1fr 100px 32px; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bg-input); border-radius: 10px; border: 1px solid transparent; transition: border-color 0.2s; }
+  .core-item:hover { border-color: var(--border); }
+  .core-item .label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+
+  .core-item input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; background: var(--bg-dark); border-radius: 3px; outline: none; cursor: pointer; }
+  .type-enhance input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent-cyan); box-shadow: var(--glow-cyan); cursor: pointer; }
+  .type-skill input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent-purple); box-shadow: var(--glow-purple); cursor: pointer; }
+
+  .num-ctrl { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .num-ctrl .val { font-size: 0.85rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; min-width: 38px; }
+  .type-enhance .val { color: var(--accent-cyan); }
+  .type-skill .val { color: var(--accent-purple); }
+  .num-btn { width: 24px; height: 24px; border-radius: 6px; background: var(--bg-dark); border: 1px solid var(--border); color: var(--text-secondary); font-size: 0.9rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-family: inherit; user-select: none; }
+  .num-btn:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+  .type-skill .num-btn:hover { border-color: var(--accent-purple); color: var(--accent-purple); }
+  .num-btn:active { transform: scale(0.9); }
+
+  .del-btn { width: 28px; height: 28px; border-radius: 7px; background: rgba(248,113,113,0.1); border: 1px solid transparent; color: var(--accent-red); font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; font-family: inherit; }
+  .del-btn:hover { background: rgba(248,113,113,0.2); border-color: var(--accent-red); }
+
+  .add-btn { margin-top: 12px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px dashed var(--border); border-radius: 10px; color: var(--text-dim); font-size: 0.8rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; font-family: inherit; width: 100%; justify-content: center; }
+  .add-btn:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); background: rgba(34,211,238,0.05); }
+  .type-skill .add-btn:hover { border-color: var(--accent-purple); color: var(--accent-purple); background: rgba(167,139,250,0.05); }
+
+  .rules-display { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .rule-tag { display: flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--bg-input); border-radius: 20px; font-size: 0.7rem; color: var(--text-secondary); border: 1px solid var(--border); }
+  .rule-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-cyan); box-shadow: var(--glow-cyan); }
+  .rule-tag.purple .dot { background: var(--accent-purple); box-shadow: var(--glow-purple); }
+  .rule-tag.yellow .dot { background: var(--accent-yellow); box-shadow: var(--glow-yellow); }
+  .rule-tag.green .dot { background: var(--accent-green); box-shadow: var(--glow-green); }
+
+  .start-btn { margin-top: 20px; width: 100%; padding: 14px; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple)); border: none; border-radius: 12px; color: var(--bg-dark); font-size: 0.95rem; font-weight: 800; letter-spacing: 3px; cursor: pointer; transition: all 0.3s; font-family: inherit; box-shadow: var(--glow-cyan); }
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(34,211,238,0.4), 0 0 60px rgba(167,139,250,0.2); }
+  .start-btn:active { transform: translateY(0); }
+  .start-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .sim-select { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+  .sim-select label { font-size: 0.78rem; color: var(--text-secondary); }
+  .sim-select select { background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); padding: 6px 14px; font-size: 0.78rem; font-family: inherit; cursor: pointer; outline: none; }
+  .sim-select select:focus { border-color: var(--accent-cyan); }
+
+  .progress-section { margin-top: 18px; display: none; }
+  .progress-section.active { display: block; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; }
+  .progress-bar-wrap { background: var(--bg-input); border-radius: 6px; height: 8px; overflow: hidden; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple)); border-radius: 6px; transition: width 0.1s; width: 0%; }
+  .progress-status { margin-top: 8px; font-size: 0.75rem; color: var(--text-dim); text-align: center; }
+
+  .results-section { margin-top: 28px; display: none; }
+  .results-section.active { display: block; }
+
+  .dist-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .dist-card { background: var(--bg-input); border-radius: 12px; padding: 16px; text-align: center; border: 1px solid var(--border); }
+  .dist-card .dl { font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .dist-card .dv { font-size: 1.4rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .dist-card .ds { font-size: 0.65rem; color: var(--text-dim); margin-top: 3px; }
+  .dist-card.p10 { border-color: rgba(52,211,153,0.3); }
+  .dist-card.p10 .dv { color: var(--accent-green); }
+  .dist-card.p50 { border-color: rgba(34,211,238,0.3); }
+  .dist-card.p50 .dv { color: var(--accent-cyan); }
+  .dist-card.p90 { border-color: rgba(248,113,113,0.3); }
+  .dist-card.p90 .dv { color: var(--accent-red); }
+
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .stat-card { background: var(--bg-input); border-radius: 12px; padding: 16px; text-align: center; border: 1px solid var(--border); }
+  .stat-card .sl { font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-card .sv { font-size: 1.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  .frag-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .frag-card { background: var(--bg-input); border-radius: 12px; padding: 16px; text-align: center; border: 1px solid var(--border); }
+  .frag-card .fl { font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .frag-card .fv { font-size: 1.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .frag-card.enhance { border-color: rgba(34,211,238,0.2); }
+  .frag-card.enhance .fv { color: var(--accent-cyan); }
+  .frag-card.skill { border-color: rgba(167,139,250,0.2); }
+  .frag-card.skill .fv { color: var(--accent-purple); }
+  .frag-card.special { border-color: rgba(251,191,36,0.2); }
+  .frag-card.special .fv { color: var(--accent-yellow); }
+  .frag-card.total { border-color: rgba(52,211,153,0.3); }
+  .frag-card.total .fv { color: var(--accent-green); }
+
+  .prog-title { font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 10px; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .prog-title .badge { background: rgba(52,211,153,0.15); color: var(--accent-green); font-size: 0.6rem; padding: 2px 8px; border-radius: 20px; }
+  .prog-list { display: flex; flex-direction: column; gap: 6px; }
+  .prog-item { background: var(--bg-input); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+  .prog-item .pi-name { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); min-width: 78px; }
+  .prog-item .pi-bar-wrap { flex: 1; background: var(--bg-dark); border-radius: 5px; height: 8px; overflow: hidden; }
+  .prog-item .pi-bar { height: 100%; border-radius: 5px; transition: width 1s ease; }
+  .prog-item.enhance .pi-bar { background: linear-gradient(90deg, var(--accent-cyan), #60a5fa); }
+  .prog-item.skill .pi-bar { background: linear-gradient(90deg, var(--accent-purple), #f472b6); }
+  .prog-item .pi-val { font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
+  .prog-item.enhance .pi-val { color: var(--accent-cyan); }
+  .prog-item.skill .pi-val { color: var(--accent-purple); }
+  .prog-item .pi-val .tag { font-size: 0.58rem; color: var(--accent-green); font-weight: 600; margin-left: 4px; }
+
+  .toggle-config { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; cursor: pointer; font-size: 0.8rem; color: var(--text-secondary); padding: 8px 12px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); transition: all 0.2s; user-select: none; }
+  .toggle-config:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+  .toggle-config .arrow { transition: transform 0.2s; font-size: 0.6rem; }
+  .toggle-config.open .arrow { transform: rotate(90deg); }
+  .config-panel { display: none; }
+  .config-panel.open { display: block; }
+
+  .section-label { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin: 14px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+
+  .footer { text-align: center; padding: 24px 20px; color: var(--text-dim); font-size: 0.7rem; letter-spacing: 1px; }
+  .fade-in { animation: fadeIn 0.5s ease forwards; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-dark); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="bg-particles" id="particles"></div>
+
+<div class="hero">
+  <h1>核 心 模 拟 器</h1>
+  <p>MONTE CARLO CORE SIMULATOR</p>
+</div>
+
+<div class="container">
+  <!-- 左侧 -->
+  <div>
+    <!-- 全局配置 -->
+    <div class="card">
+      <div class="card-title">
+        <div class="icon" style="background:rgba(34,211,238,0.15)">⚙️</div>
+        <div><h2>全局掉落规则</h2><div class="sub">怪物掉落机制（点击下方展开配置）</div></div>
+      </div>
+      <div class="toggle-config" onclick="toggleConfig(this)">
+        <span class="arrow">▶</span> 展开/收起高级配置
+      </div>
+      <div class="config-panel" id="configPanel">
+        <div class="section-label">🔢 怪物配置</div>
+        <div class="config-grid">
+          <div class="config-item"><label>单只掉落概率 (%)</label><input type="number" id="cfgDropProb" value="0.002907" step="0.0001" min="0"><div class="hint">原始值：0.002907%</div></div>
+          <div class="config-item"><label>每分钟刷怪数</label><input type="number" id="cfgMonstersPm" value="240" step="1" min="1"><div class="hint">原始值：240只/分钟</div></div>
+          <div class="config-item"><label>保底时间（分钟）</label><input type="number" id="cfgPity" value="200" step="1" min="1"><div class="hint">原始值：200分钟必出核心</div></div>
+        </div>
+        <div class="section-label">💎 强化核心</div>
+        <div class="config-grid">
+          <div class="config-item"><label>种类数量</label><input type="number" id="cfgEnhCount" value="10" step="1"><div class="hint">原始值：10种</div></div>
+          <div class="config-item"><label>每种概率 (%)</label><input type="number" id="cfgEnhProb" value="7" step="0.01"><div class="hint">原始值：7% 每种</div></div>
+          <div class="config-item"><label>满级数量</label><input type="number" id="cfgEnhMax" value="90" step="1"><div class="hint">原始值：90个满级</div></div>
+          <div class="config-item"><label>分解碎片数</label><input type="number" id="cfgEnhFrag" value="10" step="1"><div class="hint">原始值：10碎片/个（固定）</div></div>
+        </div>
+        <div class="section-label">🔮 技能核心</div>
+        <div class="config-grid">
+          <div class="config-item"><label>种类数量</label><input type="number" id="cfgSklCount" value="19" step="1"><div class="hint">原始值：19种</div></div>
+          <div class="config-item"><label>每种概率 (%)</label><input type="number" id="cfgSklProb" value="1.05" step="0.01"><div class="hint">原始值：1.05% 每种</div></div>
+          <div class="config-item"><label>满级数量</label><input type="number" id="cfgSklMax" value="110" step="1"><div class="hint">原始值：110个满级</div></div>
+          <div class="config-item"><label>分解碎片数</label><input type="number" id="cfgSklFrag" value="35" step="1"><div class="hint">原始值：35碎片/个（固定）</div></div>
+        </div>
+        <div class="section-label">✨ 特殊核心</div>
+        <div class="config-grid">
+          <div class="config-item"><label>种类数量</label><input type="number" id="cfgSpCount" value="32" step="1"><div class="hint">原始值：32种</div></div>
+          <div class="config-item"><label>每种概率 (%)</label><input type="number" id="cfgSpProb" value="0.31" step="0.01"><div class="hint">原始值：0.31% 每种</div></div>
+          <div class="config-item"><label>分解碎片数</label><input type="number" id="cfgSpFrag" value="20" step="1"><div class="hint">原始值：20碎片/个（固定）</div></div>
+          <div class="config-item"><label>分解组数量</label><input type="number" id="cfgSpGroup" value="5" step="1"><div class="hint">5个特殊核=100碎片（固定）</div></div>
+        </div>
+      </div>
+      <div class="rules-display" id="rulesDisplay"></div>
+    </div>
+
+    <!-- 强化核心 -->
+    <div class="card type-enhance" style="margin-top:20px">
+      <div class="card-title">
+        <div class="icon">💎</div>
+        <div><h2>强化核心</h2><div class="sub" id="enhanceSub">目标：全部刷至满级（90个/种）</div></div>
+      </div>
+      <div class="core-items" id="enhanceItems"></div>
+      <button class="add-btn" id="addEnhanceBtn" onclick="addEnhance()">+ 添加强化核心</button>
+    </div>
+  </div>
+
+  <!-- 右侧 -->
+  <div>
+    <!-- 技能核心 -->
+    <div class="card type-skill">
+      <div class="card-title">
+        <div class="icon">🔮</div>
+        <div><h2>技能核心</h2><div class="sub" id="skillSub">追踪：仅统计数量，不作停止条件（满级110个）</div></div>
+      </div>
+      <div class="core-items" id="skillItems"></div>
+      <button class="add-btn" id="addSkillBtn" onclick="addSkill()">+ 添加技能核心</button>
+    </div>
+
+    <!-- 开始模拟 -->
+    <div class="card" style="margin-top:20px">
+      <div class="card-title">
+        <div class="icon" style="background:rgba(52,211,153,0.15)">▶</div>
+        <div><h2>开始模拟</h2><div class="sub">蒙特卡洛概率模拟</div></div>
+      </div>
+      <div class="sim-select">
+        <label>模拟精度：</label>
+        <select id="simRuns">
+          <option value="500">快速（500次）</option>
+          <option value="1000">标准（1000次）</option>
+          <option value="5000" selected>精确（5000次）</option>
+          <option value="10000">高精（10000次）</option>
+          <option value="50000">极高精（50000次）</option>
+        </select>
+      </div>
+      <button class="start-btn" id="startBtn" onclick="runSimulation()">▶ 开始模拟</button>
+      <div class="progress-section" id="progressSection">
+        <div class="progress-label"><span>模拟进度</span><span id="progressPct">0%</span></div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-status" id="progressStatus">正在模拟...</div>
+      </div>
+    </div>
+
+    <!-- 结果 -->
+    <div class="results-section" id="resultsSection">
+      <div class="card fade-in" style="margin-top:20px">
+        <div class="card-title">
+          <div class="icon" style="background:rgba(52,211,153,0.15)">📊</div>
+          <div><h2>需要开启核心数</h2><div class="sub" id="resultHint">—</div></div>
+        </div>
+        <div class="dist-row">
+          <div class="dist-card p10"><div class="dl">幸运 P10</div><div class="dv" id="resP10">—</div><div class="ds">10%概率内完成</div></div>
+          <div class="dist-card p50"><div class="dl">中位 P50</div><div class="dv" id="resP50">—</div><div class="ds">正常运气</div></div>
+          <div class="dist-card p90"><div class="dl">倒霉 P90</div><div class="dv" id="resP90">—</div><div class="ds">建议按此准备</div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-card"><div class="sl">期望值</div><div class="sv" id="resAvg" style="color:var(--accent-cyan)">—</div></div>
+          <div class="stat-card"><div class="sl">约合时间</div><div class="sv" id="resTime" style="color:var(--accent-purple)">—</div><div class="ds" style="font-size:0.6rem">小时</div></div>
+          <div class="stat-card"><div class="sl">总碎片</div><div class="sv" id="resTotalFrag" style="color:var(--accent-green)">—</div></div>
+          <div class="stat-card"><div class="sl">特殊碎片</div><div class="sv" id="resSpFrag" style="color:var(--accent-yellow)">—</div></div>
+        </div>
+      </div>
+
+      <div class="card fade-in" style="margin-top:14px">
+        <div class="card-title">
+          <div class="icon" style="background:rgba(251,191,36,0.15)">✨</div>
+          <div><h2>碎片统计</h2><div class="sub">强化核心满级后预计碎片（特殊：每5个=100碎片）</div></div>
+        </div>
+        <div class="frag-row">
+          <div class="frag-card enhance"><div class="fl">强化碎片</div><div class="fv" id="fragEnh">—</div></div>
+          <div class="frag-card skill"><div class="fl">技能碎片</div><div class="fv" id="fragSkl">—</div></div>
+          <div class="frag-card special"><div class="fl">特殊碎片</div><div class="fv" id="fragSp">—</div></div>
+          <div class="frag-card total"><div class="fl">总计</div><div class="fv" id="fragTotal">—</div></div>
+        </div>
+      </div>
+
+      <div class="card fade-in" style="margin-top:14px">
+        <div class="card-title">
+          <div class="icon" style="background:rgba(52,211,153,0.15)">🎯</div>
+          <div><h2>满级进度</h2><div class="sub">强化核心满级时的各核心最终数量</div></div>
+        </div>
+        <div class="prog-title">💎 强化核心 <span class="badge">全部满级 ✓</span></div>
+        <div class="prog-list" id="enhanceProgress"></div>
+        <div class="prog-title" style="margin-top:14px">🔮 技能核心 <span class="badge" id="skillProgBadge" style="background:rgba(167,139,250,0.15);color:var(--accent-purple)">期望值</span></div>
+        <div class="prog-list" id="skillProgress"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">核心掉落模拟器 · 蒙特卡洛概率模拟 · 建议按 P90 结果准备资源</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  配置（默认值）
+// ═══════════════════════════════════════════════════════
+const DEFAULT_CONFIG = {
+  dropProb:    0.002907,  // %
+  monstersPm:   240,
+  pityMinutes:  200,
+  enhCount:     10,
+  enhProb:      7,
+  enhMax:       90,
+  enhFrag:      10,        // 固定：超出满级部分
+  sklCount:     19,
+  sklProb:      1.05,
+  sklMax:       110,
+  sklFrag:      35,        // 固定：超出满级部分
+  spCount:      32,
+  spProb:       0.31,
+  spFrag:       20,        // 每1个特殊核心
+  spGroup:      5,         // 每5个特殊核心=1组=100碎片
+};
+
+let config = { ...DEFAULT_CONFIG };
+
+let enhanceData = [
+  { id: 1, current: 89 }, { id: 2, current: 68 }, { id: 3, current: 76 },
+  { id: 4, current: 84 }, { id: 5, current: 85 }, { id: 6, current: 0  },
+];
+let skillData = [
+  { id: 1, current: 60 }, { id: 2, current: 65 }, { id: 3, current: 77 },
+];
+
+// ═══════════════════════════════════════════════════════
+//  读 取 配 置
+// ═══════════════════════════════════════════════════════
+function readConfig() {
+  config.dropProb    = parseFloat(document.getElementById('cfgDropProb').value)    || 0.002907;
+  config.monstersPm  = parseInt(document.getElementById('cfgMonstersPm').value)    || 240;
+  config.pityMinutes = parseInt(document.getElementById('cfgPity').value)          || 200;
+  config.enhCount    = parseInt(document.getElementById('cfgEnhCount').value)       || 10;
+  config.enhProb     = parseFloat(document.getElementById('cfgEnhProb').value)     || 7;
+  config.enhMax      = parseInt(document.getElementById('cfgEnhMax').value)         || 90;
+  config.enhFrag     = parseInt(document.getElementById('cfgEnhFrag').value)         || 10;
+  config.sklCount    = parseInt(document.getElementById('cfgSklCount').value)       || 19;
+  config.sklProb     = parseFloat(document.getElementById('cfgSklProb').value)     || 1.05;
+  config.sklMax      = parseInt(document.getElementById('cfgSklMax').value)         || 110;
+  config.sklFrag     = parseInt(document.getElementById('cfgSklFrag').value)         || 35;
+  config.spCount     = parseInt(document.getElementById('cfgSpCount').value)         || 32;
+  config.spProb      = parseFloat(document.getElementById('cfgSpProb').value)        || 0.31;
+  config.spFrag      = parseInt(document.getElementById('cfgSpFrag').value)           || 20;
+  config.spGroup     = parseInt(document.getElementById('cfgSpGroup').value)        || 5;
+  updateRulesDisplay();
+  updateSubs();
+}
+
+// ═══════════════════════════════════════════════════════
+//  更 新 规 则 标 签
+// ═══════════════════════════════════════════════════════
+function updateRulesDisplay() {
+  const totalEnh = config.enhCount * config.enhProb;
+  const totalSkl = config.sklCount * config.sklProb;
+  const totalSp  = config.spCount  * config.spProb;
+  const totalProb = totalEnh + totalSkl + totalSp;
+  const dropMin = (1 - Math.pow(1 - config.dropProb / 100, config.monstersPm)) * 100;
+  const spGroupFrag = config.spFrag * config.spGroup;
+
+  document.getElementById('rulesDisplay').innerHTML = `
+    <div class="rule-tag"><div class="dot"></div>掉落率 ${config.dropProb}%</div>
+    <div class="rule-tag"><div class="dot"></div>刷怪 ${config.monstersPm}/分</div>
+    <div class="rule-tag"><div class="dot"></div>保底 ${config.pityMinutes}分钟</div>
+    <div class="rule-tag purple"><div class="dot"></div>强化 ${totalEnh.toFixed(1)}%</div>
+    <div class="rule-tag purple"><div class="dot"></div>技能 ${totalSkl.toFixed(1)}%</div>
+    <div class="rule-tag yellow"><div class="dot"></div>特殊 ${totalSp.toFixed(1)}%</div>
+    <div class="rule-tag green"><div class="dot"></div>特殊${config.spGroup}个=1组=${spGroupFrag}碎片</div>
+    <div class="rule-tag"><div class="dot" style="background:var(--accent-orange)"></div>约${dropMin.toFixed(2)}%/分</div>
+  `;
+}
+
+function updateSubs() {
+  document.getElementById('enhanceSub').textContent = `目标：全部刷至满级（${config.enhMax}个/种）· 分解 ${config.enhFrag}碎片/个`;
+  document.getElementById('skillSub').textContent = `追踪：仅统计数量，不作停止条件· 满级${config.sklMax}个· 分解${config.sklFrag}碎片/个`;
+}
+
+function toggleConfig(el) {
+  el.classList.toggle('open');
+  document.getElementById('configPanel').classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════════════
+//  核 心 列 表 绑 染
+// ═══════════════════════════════════════════════════════
+function renderEnhance() {
+  const container = document.getElementById('enhanceItems');
+  container.innerHTML = enhanceData.map((item, idx) => `
+    <div class="core-item">
+      <span class="label">强化核心 #${item.id}</span>
+      <input type="range" min="0" max="${config.enhMax}" value="${item.current}"
+             oninput="updateEnhanceVal(${idx}, this.value)">
+      <div class="num-ctrl">
+        <button class="num-btn" onclick="adjustEnhance(${idx}, -1)">−</button>
+        <span class="val" id="enhVal${idx}">${item.current}</span>
+        <button class="num-btn" onclick="adjustEnhance(${idx}, 1)">+</button>
+      </div>
+      <button class="del-btn" onclick="removeEnhance(${idx})" title="删除">✕</button>
+    </div>
+  `).join('');
+  const rem = Math.max(0, config.enhCount - enhanceData.length);
+  const btn = document.getElementById('addEnhanceBtn');
+  btn.style.display = rem > 0 ? 'flex' : 'none';
+  btn.textContent = `+ 添加强化核心（还剩 ${rem} 种可选）`;
+}
+
+function renderSkill() {
+  const container = document.getElementById('skillItems');
+  container.innerHTML = skillData.map((item, idx) => `
+    <div class="core-item">
+      <span class="label">技能核心 #${item.id}</span>
+      <input type="range" min="0" max="${config.sklMax}" value="${item.current}"
+             oninput="updateSkillVal(${idx}, this.value)">
+      <div class="num-ctrl">
+        <button class="num-btn" onclick="adjustSkill(${idx}, -1)">−</button>
+        <span class="val" id="sklVal${idx}">${item.current}</span>
+        <button class="num-btn" onclick="adjustSkill(${idx}, 1)">+</button>
+      </div>
+      <button class="del-btn" onclick="removeSkill(${idx})" title="删除">✕</button>
+    </div>
+  `).join('');
+  const rem = Math.max(0, config.sklCount - skillData.length);
+  const btn = document.getElementById('addSkillBtn');
+  btn.style.display = rem > 0 ? 'flex' : 'none';
+  btn.textContent = `+ 添加技能核心（还剩 ${rem} 种可选）`;
+}
+
+function updateEnhanceVal(idx, val) {
+  enhanceData[idx].current = parseInt(val);
+  document.getElementById('enhVal' + idx).textContent = val;
+}
+
+function updateSkillVal(idx, val) {
+  skillData[idx].current = parseInt(val);
+  document.getElementById('sklVal' + idx).textContent = val;
+}
+
+function adjustEnhance(idx, delta) {
+  const v = Math.max(0, Math.min(config.enhMax, enhanceData[idx].current + delta));
+  enhanceData[idx].current = v;
+  document.getElementById('enhVal' + idx).textContent = v;
+  const sliders = document.querySelectorAll('#enhanceItems input[type="range"]');
+  if (sliders[idx]) sliders[idx].value = v;
+}
+
+function adjustSkill(idx, delta) {
+  const v = Math.max(0, Math.min(config.sklMax, skillData[idx].current + delta));
+  skillData[idx].current = v;
+  document.getElementById('sklVal' + idx).textContent = v;
+  const sliders = document.querySelectorAll('#skillItems input[type="range"]');
+  if (sliders[idx]) sliders[idx].value = v;
+}
+
+function addEnhance() {
+  if (enhanceData.length >= config.enhCount) return;
+  const used = new Set(enhanceData.map(d => d.id));
+  let nextId = 1;
+  while (used.has(nextId)) nextId++;
+  enhanceData.push({ id: nextId, current: 0 });
+  enhanceData.sort((a, b) => a.id - b.id);
+  renderEnhance();
+}
+
+function addSkill() {
+  if (skillData.length >= config.sklCount) return;
+  const used = new Set(skillData.map(d => d.id));
+  let nextId = 1;
+  while (used.has(nextId)) nextId++;
+  skillData.push({ id: nextId, current: 0 });
+  skillData.sort((a, b) => a.id - b.id);
+  renderSkill();
+}
+
+function removeEnhance(idx) { enhanceData.splice(idx, 1); renderEnhance(); }
+function removeSkill(idx)   { skillData.splice(idx, 1);   renderSkill(); }
+
+// ═══════════════════════════════════════════════════════
+//  模 拟 核 心
+// ═══════════════════════════════════════════════════════
+function simulateOnce(enhanceCurrent, skillCurrent) {
+  // 目标强化核心：只追踪有需求的种类
+  const enh = [...enhanceCurrent];
+  // 技能核心：追踪所有19种（未添加的初始为0）
+  const skl = new Array(config.sklCount).fill(0);
+  for (let i = 0; i < skillCurrent.length; i++) skl[i] = skillCurrent[i];
+  // 特殊核心：按种类累积，满组分解
+  const spAccum = new Array(config.spCount).fill(0);
+
+  let cores = 0, minutes = 0;
+  let eFrag = 0, sFrag = 0, spFrag = 0;
+
+  const enhNeedCount = enh.length;
+  const sklNeedCount = skillCurrent.length;
+
+  const dropProb = config.dropProb / 100;
+  const dropPerMin = 1 - Math.pow(1 - dropProb, config.monstersPm);
+  const enhTotal = config.enhCount * (config.enhProb / 100);
+  const sklTotal = config.sklCount * (config.sklProb / 100);
+
+  function allMax() {
+    for (let i = 0; i < enhNeedCount; i++) if (enh[i] < config.enhMax) return false;
+    return true;
+  }
+
+  while (!allMax()) {
+    let elapsed = 0;
+    while (true) {
+      elapsed++;
+      if (Math.random() < dropPerMin) break;
+      if (elapsed >= config.pityMinutes) break;
+    }
+    minutes += elapsed;
+    cores++;
+
+    const r = Math.random();
+    let type, idx;
+    if (r < enhTotal) {
+      type = 0; idx = Math.floor(Math.random() * config.enhCount);
+    } else if (r < enhTotal + sklTotal) {
+      type = 1; idx = Math.floor(Math.random() * config.sklCount);
+    } else {
+      type = 2; idx = Math.floor(Math.random() * config.spCount);
+    }
+
+    if (type === 0) {
+      // 强化核心
+      if (idx < enhNeedCount) {
+        if (enh[idx] >= config.enhMax) {
+          // 已满级：分解
+          eFrag += config.enhFrag;
+        } else {
+          enh[idx]++;
+        }
+      } else {
+        // 非目标种类：直接分解
+        eFrag += config.enhFrag;
+      }
+    } else if (type === 1) {
+      // 技能核心
+      skl[idx]++;
+      if (skl[idx] > config.sklMax) {
+        const excess = skl[idx] - config.sklMax;
+        sFrag += excess * config.sklFrag;
+        skl[idx] = config.sklMax;
+      }
+    } else {
+      // 特殊核心：按种类累积，满组分解
+      spAccum[idx]++;
+      if (spAccum[idx] >= config.spGroup) {
+        spFrag += config.spFrag * config.spGroup;
+        spAccum[idx] -= config.spGroup;
+      }
+    }
+  }
+
+  return { cores, minutes, eFrag, sFrag, spFrag, enh: enh.slice(), skl: skl.slice() };
+}
+
+function percentile(sortedArr, pct) {
+  const idx = Math.max(0, Math.ceil(pct / 100 * sortedArr.length) - 1);
+  return sortedArr[Math.min(idx, sortedArr.length - 1)];
+}
+
+function average(arr) {
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+
+// ═══════════════════════════════════════════════════════
+//  运 行 模 拟
+// ═══════════════════════════════════════════════════════
+async function runSimulation() {
+  const btn = document.getElementById('startBtn');
+  const prog = document.getElementById('progressSection');
+  const progBar = document.getElementById('progressBar');
+  const progPct = document.getElementById('progressPct');
+  const progStatus = document.getElementById('progressStatus');
+  const resultsSec = document.getElementById('resultsSection');
+
+  if (enhanceData.length === 0) { alert('请至少添加一个强化核心！'); return; }
+
+  readConfig();
+  btn.disabled = true;
+  prog.classList.add('active');
+  resultsSec.classList.remove('active');
+  resultsSec.style.display = 'none';
+
+  const runs = parseInt(document.getElementById('simRuns').value);
+  const enhanceCurrent = enhanceData.map(d => d.current);
+  const skillCurrent   = skillData.map(d => d.current);
+  const chunkSize = 50;
+  const totalChunks = Math.ceil(runs / chunkSize);
+
+  const allCores = [], allMinutes = [], allEFrag = [], allSFrag = [], allSpFrag = [];
+  const allEnhFinal = [], allSklFinal = [];
+
+  for (let chunk = 0; chunk < totalChunks; chunk++) {
+    const end = Math.min((chunk + 1) * chunkSize, runs);
+    for (let i = chunk * chunkSize; i < end; i++) {
+      const r = simulateOnce(enhanceCurrent, skillCurrent);
+      allCores.push(r.cores); allMinutes.push(r.minutes);
+      allEFrag.push(r.eFrag); allSFrag.push(r.sFrag); allSpFrag.push(r.spFrag);
+      allEnhFinal.push(r.enh); allSklFinal.push(r.skl);
+    }
+    const pct = Math.round((chunk + 1) / totalChunks * 100);
+    progBar.style.width = pct + '%';
+    progPct.textContent = pct + '%';
+    progStatus.textContent = `已完成 ${end}/${runs} 次...`;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+
+  const sortedCores   = [...allCores].sort((a,b) => a-b);
+  const sortedMinutes = [...allMinutes].sort((a,b) => a-b);
+
+  const avgCores   = average(allCores);
+  const avgMinutes = average(allMinutes);
+  const avgEFrag   = average(allEFrag);
+  const avgSFrag   = average(allSFrag);
+  const avgSpFrag  = average(allSpFrag);
+  const totalFrag  = avgEFrag + avgSFrag + avgSpFrag;
+
+  const p10Cores = percentile(sortedCores, 10);
+  const p50Cores = percentile(sortedCores, 50);
+  const p90Cores = percentile(sortedCores, 90);
+  const p90Min   = percentile(sortedMinutes, 90);
+
+  const skillAvg = skillCurrent.map((_, i) => average(allSklFinal.map(f => f[i])));
+
+  // === 填充结果 ===
+  document.getElementById('resP10').textContent = Math.round(p10Cores).toLocaleString();
+  document.getElementById('resP50').textContent = Math.round(p50Cores).toLocaleString();
+  document.getElementById('resP90').textContent = Math.round(p90Cores).toLocaleString();
+  document.getElementById('resAvg').textContent = Math.round(avgCores).toLocaleString();
+  document.getElementById('resTime').textContent = Math.round(avgMinutes / 60);
+  document.getElementById('resSpFrag').textContent = Math.round(avgSpFrag).toLocaleString();
+  document.getElementById('resTotalFrag').textContent = Math.round(totalFrag).toLocaleString();
+  document.getElementById('resultHint').textContent = `约需 ${Math.round(p90Min/60)} 小时可达成目标`;
+
+  document.getElementById('fragEnh').textContent = Math.round(avgEFrag).toLocaleString();
+  document.getElementById('fragSkl').textContent = Math.round(avgSFrag).toLocaleString();
+  document.getElementById('fragSp').textContent  = Math.round(avgSpFrag).toLocaleString();
+  document.getElementById('fragTotal').textContent = Math.round(totalFrag).toLocaleString();
+
+  // === 满级进度（强化核心全部满级，技能核心显示期望）===
+  const enhProg = document.getElementById('enhanceProgress');
+  enhProg.innerHTML = enhanceData.map((item) => {
+    // 模拟结束时该强化核心 = 满级（因为循环直到满级才停止）
+    return `
+      <div class="prog-item enhance">
+        <span class="pi-name">强化 #${item.id}</span>
+        <div class="pi-bar-wrap"><div class="pi-bar" style="width:100%"></div></div>
+        <span class="pi-val">${config.enhMax}/${config.enhMax} <span class="tag">✓满级</span></span>
+      </div>`;
+  }).join('');
+
+  const skillProg = document.getElementById('skillProgress');
+  if (skillData.length > 0) {
+    skillProg.innerHTML = skillData.map((item, i) => {
+      const avg = Math.round(skillAvg[i]);
+      const pct = Math.min(100, (avg / config.sklMax) * 100);
+      const willMax = avg >= config.sklMax;
+      return `
+        <div class="prog-item skill">
+          <span class="pi-name">技能 #${item.id}</span>
+          <div class="pi-bar-wrap"><div class="pi-bar" style="width:${pct}%"></div></div>
+          <span class="pi-val">${avg}/${config.sklMax} ${willMax ? '<span class="tag">将满级</span>' : ''}</span>
+        </div>`;
+    }).join('');
+  } else {
+    skillProg.innerHTML = '<div style="text-align:center;color:var(--text-dim);font-size:0.75rem;padding:12px">未追踪技能核心</div>';
+  }
+
+  progBar.style.width = '100%';
+  progPct.textContent = '100%';
+  progStatus.textContent = '模拟完成！';
+  setTimeout(() => {
+    prog.classList.remove('active');
+    resultsSec.style.display = 'block';
+    resultsSec.classList.add('active');
+    btn.disabled = false;
+    resultsSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 400);
+}
+
+// ═══════════════════════════════════════════════════════
+//  背 景 粒 子
+// ═══════════════════════════════════════════════════════
+(function initParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.top = Math.random() * 100 + '%';
+    p.style.animationDelay = Math.random() * 15 + 's';
+    p.style.animationDuration = (10 + Math.random() * 10) + 's';
+    const colors = ['var(--accent-cyan)', 'var(--accent-purple)', 'var(--accent-yellow)'];
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    container.appendChild(p);
+  }
+})();
+
+renderEnhance();
+renderSkill();
+updateRulesDisplay();
+updateSubs();
+</script>
+
+</body>
 </html>
