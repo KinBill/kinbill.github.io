@@ -119,9 +119,15 @@ class ADB:
         return p.stdout.decode("utf-8", "ignore").strip(), p.returncode, p.stderr.decode("utf-8", "ignore")
 
     def connect(self):
-        out, rc, err = self._run(["connect", self.dev], timeout=15)
-        info = (out + " " + err).strip()
-        print("[ADB]", info)
+        # 本地串号(emulator-5554 等)本来就在 adb server 里，不能也不必 connect，
+        # 否则 adb 会把 "emulator-5554" 当主机名解析，报 cannot resolve hostname 的吓人错误。
+        if self.dev.startswith("emulator-"):
+            out, rc, err = "", 0, ""
+        else:
+            out, rc, err = self._run(["connect", self.dev], timeout=15)
+            info = (out + " " + err).strip()
+            if info:
+                print("[ADB]", info)
         # 校验设备在线
         out, rc, _ = self._run(["get-state"], timeout=10)
         if "device" not in out:
@@ -194,27 +200,42 @@ class ADB:
         if mode == "auto":
             mode = "motionevent" if self._supports_motionevent() else "swipe"
 
-        if mode == "motionevent":
-            # 相邻两格之间插值多个 MOVE 点，模拟真实手指滑动，
-            # 让游戏把整条路径识别为一次连续拖拽，而非瞬移。
-            interp = max(1, int(cfg.get("interp_steps", 4)))
-            move_pts = []
-            for a, b in zip(pts, pts[1:]):
-                for s in range(1, interp + 1):
-                    t = s / interp
-                    move_pts.append((int(a[0] + (b[0] - a[0]) * t),
-                                     int(a[1] + (b[1] - a[1]) * t)))
-            step_ms = float(cfg.get("swipe_step_ms", 10))
+        # 相邻两格之间插值多个 MOVE 点，模拟真实手指滑动，
+        # 让游戏把整条路径识别为一次连续拖拽，而非瞬移。
+        interp = max(1, int(cfg.get("interp_steps", 4)))
+        move_pts = []
+        for a, b in zip(pts, pts[1:]):
+            for s in range(1, interp + 1):
+                t = s / interp
+                move_pts.append((int(a[0] + (b[0] - a[0]) * t),
+                                 int(a[1] + (b[1] - a[1]) * t)))
+        step_ms = float(cfg.get("swipe_step_ms", 10))
+        hold_d = float(cfg.get("down_hold_ms", 25)) / 1000.0
+        hold_u = float(cfg.get("up_hold_ms", 25)) / 1000.0
+
+        if mode == "stable":
+            # 稳速档（发给别人默认用）：每条 motionevent 独立下发，间隔够长，
+            # 让游戏把整条路径采样成一次连续拖拽。部分模拟器(雷电9/Android9)上，
+            # 极速档把几十条命令拼成一条 shell 脚本会导致 MOVE 丢失、路径被拆断，
+            # 表现就是"选中两三格但不消除"。这里逐条执行 + 足够间隔，稳定优先。
+            self._run(["shell", "input", "motionevent", "DOWN", str(pts[0][0]), str(pts[0][1])])
+            if hold_d > 0:
+                time.sleep(hold_d)
+            for (x, y) in move_pts:
+                self._run(["shell", "input", "motionevent", "MOVE", str(x), str(y)])
+                if step_ms > 0:
+                    time.sleep(step_ms / 1000.0)
+            if hold_u > 0:
+                time.sleep(hold_u)
+            self._run(["shell", "input", "motionevent", "UP", str(pts[-1][0]), str(pts[-1][1])])
+        elif mode == "motionevent":
+            # 极速档：所有命令拼成一条 shell 脚本一次下发，速度快但部分机型会丢 MOVE。
             step = step_ms / 1000.0
-            hold_d = cfg.get("down_hold_ms", 25) / 1000.0
-            hold_u = cfg.get("up_hold_ms", 25) / 1000.0
             cmds = ["input motionevent DOWN %d %d" % pts[0]]
             if hold_d > 0:
                 cmds.append("sleep %.3f" % hold_d)
             for (x, y) in move_pts:
                 cmds.append("input motionevent MOVE %d %d" % (x, y))
-                # step_ms<=0 时不发 sleep：每个 sleep 也是一次进程启动，省掉可再提速，
-                # input 命令自身的开销已形成天然间隔（极速档，若游戏漏识别就调回 >0）
                 if step_ms > 0:
                     cmds.append("sleep %.3f" % step)
             if hold_u > 0:
