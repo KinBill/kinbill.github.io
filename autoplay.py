@@ -81,6 +81,38 @@ def save_cfg(cfg):
     json.dump(cfg, open(CFG_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 
+# 注入方式相关字段：记忆/切换模式时只写这些，绝不动 adb/device（避免把串号带给别人）
+INPUT_KEYS = ("input_mode", "interp_steps", "swipe_step_ms",
+              "down_hold_ms", "up_hold_ms", "group_gap_ms")
+
+MODE_LABELS = {
+    "stable": "单会话连续下发(默认)",
+    "motionevent": "motionevent 拼接",
+    "tap": "逐点点击 tap",
+    "swipe": "逐段滑动 swipe",
+}
+
+
+def remember_input_mode(mode_cfg, label=""):
+    """把探测到的有效注入方式写回 config.json，下次启动直接沿用。"""
+    try:
+        cur = {}
+        if os.path.exists(CFG_PATH):
+            cur = json.load(open(CFG_PATH, encoding="utf-8"))
+        for k in INPUT_KEYS:
+            if k in mode_cfg:
+                cur[k] = mode_cfg[k]
+        cur["auto_probe_input"] = False   # 已记住方式，下次不必再逐个探测
+        json.dump(cur, open(CFG_PATH, "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+        print("[记忆] 已保存生效方式%s到 config.json，下次启动直接沿用"
+              % (("（%s）" % label) if label else ""))
+        return True
+    except Exception as e:
+        print("[记忆] 写入 config.json 失败（不影响本次运行）:", e)
+        return False
+
+
 # ---------------------------------------------------------------- 分辨率自适应
 # 所有坐标/像素阈值都以 1280x720（横屏抓屏）为标定基准。
 # 别人的模拟器可能是 1920x1080 等，按比例缩放即可；16:9 的游戏画面缩放后完全一致。
@@ -865,6 +897,7 @@ def play_round(adb, cfg, tpls, frame, max_rounds=None):
                               and g2[i // COLS][i % COLS] != grid[i // COLS][i % COLS])
                 if changed >= max(1, len(g) // 2):
                     print("[探测] 当前配置生效，沿用（变化%d格）" % changed)
+                    remember_input_mode(cfg, "当前配置")
                     probed = True
                 else:
                     print("[探测] 当前配置无消除（变化%d格），依次尝试其它注入方式..." % changed)
@@ -881,6 +914,8 @@ def play_round(adb, cfg, tpls, frame, max_rounds=None):
                                        and g3[i // COLS][i % COLS] != grid[i // COLS][i % COLS])
                         if changed2 >= max(1, len(g) // 2):
                             print("[探测] ✓「%s」生效（变化%d格），后续全部沿用此方式" % (name, changed2))
+                            remember_input_mode(use_cfg, name)
+                            cfg.update(use_cfg)   # 同步到内存 cfg，后续组与下次启动都用这个
                             probed = True
                             break
                         else:
