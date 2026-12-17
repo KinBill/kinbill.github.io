@@ -120,8 +120,9 @@ def _adb_from_registry():
     return None
 
 
-def candidate_devices(adb):
-    """按优先级返回候选 device 串号：先取 adb devices 已列出的，再补常见端口。"""
+def candidate_devices(adb, quick=False):
+    """按优先级返回候选 device 串号：先取 adb devices 已列出的，再补常见端口。
+    quick=True 时只返回 adb devices 已列出的（多设备枚举时用，避免逐端口探测拖慢）。"""
     devs = []
 
     def add(d):
@@ -134,6 +135,9 @@ def candidate_devices(adb):
         m = re.match(r"^([\w.:-]+)\s+(device|recovery)$", line.strip())
         if m and m.group(1) not in ("List",):
             add(m.group(1))
+
+    if quick:
+        return devs
 
     # 2) 常见 tcp 端口雷电/MuMu（手动 connect 用）
     ports = []
@@ -156,6 +160,62 @@ def candidate_devices(adb):
 def _device_online(adb, dev):
     out = _run([adb, "-s", dev, "get-state"], timeout=6)
     return "device" in out.lower() and "offline" not in out.lower()
+
+
+def detect_all(prefer_adb=None, prefer_device=None, log=print):
+    """检测所有在线设备，返回 [(adb_path, device), ...]，不去重合并不同 adb。
+
+    用于多模拟器场景：把候选全部交给上层，上层逐个抓屏判断哪个在显示游戏。
+    优先级：config 指定的 adb/device 仍是每个 adb 组内最靠前。
+    """
+    found = []
+    seen = set()
+    adbs = candidate_adbs()
+    if prefer_adb:
+        adbs = ([prefer_adb] if os.path.isfile(prefer_adb) else []) + adbs
+    if not adbs:
+        raise RuntimeError("没找到 adb.exe。请确认已安装雷电/MuMu 模拟器，或把 adb.exe 加入 PATH。")
+
+    for adb in adbs:
+        log("[检测] 扫描 adb: %s" % adb)
+        devs = candidate_devices(adb, quick=True)   # 只用已列出的，避免多开时逐端口探测过慢
+        if prefer_device:
+            devs = [prefer_device] + [d for d in devs if d != prefer_device]
+        for dev in devs:
+            key = (os.path.abspath(adb), dev)
+            if key in seen:
+                continue
+            seen.add(key)
+            if dev.startswith("127.0.0.1:"):
+                _run([adb, "connect", dev], timeout=4)
+            if _device_online(adb, dev):
+                found.append((adb, dev))
+                log("[检测] 在线: %s" % dev)
+
+    # 若 adb devices 一个都没列出，退回完整端口探测（极端情况）
+    if not found:
+        for adb in adbs[:3]:
+            for dev in candidate_devices(adb, quick=False):
+                if dev.startswith("127.0.0.1:"):
+                    _run([adb, "connect", dev], timeout=4)
+                if _device_online(adb, dev):
+                    key = (os.path.abspath(adb), dev)
+                    if key not in seen:
+                        seen.add(key)
+                        found.append((adb, dev))
+                        log("[检测] 在线(端口探测): %s" % dev)
+    return found
+
+
+def describe_devices(adb, dev):
+    """给单个设备取一个可读描述，如 '雷电9-1 / 1280x720'，失败返回 device 本身。"""
+    size = _run([adb, "-s", dev, "shell", "wm", "size"], timeout=6).replace("Physical size:", "").strip()
+    brand = ""
+    model = _run([adb, "-s", dev, "shell", "getprop", "ro.product.model"], timeout=6).strip()
+    if model:
+        brand = model.split()[0]
+    parts = [p for p in (brand, size.replace("x", "x"), dev) if p]
+    return " / ".join(parts)
 
 
 def detect(prefer_adb=None, prefer_device=None, log=print):
