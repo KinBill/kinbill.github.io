@@ -1,0 +1,42 @@
+name: 构建 Windows exe
+
+on:
+  workflow_dispatch:          # 手动点按钮触发
+  push:
+    tags: ['v*']              # 打 v 开头的标签也会触发
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install opencv-python numpy pyinstaller
+
+      - name: 打包 exe
+        run: |
+          pyinstaller --clean --noconfirm --onefile --console --name "守护星座" `
+            --hidden-import cv2 --hidden-import numpy --collect-all cv2 `
+            --add-data "digit_templates.json;." --add-data "config.json;." `
+            start.py
+
+      - name: 整理交付包
+        run: |
+          mkdir 交付包
+          copy dist\守护星座.exe 交付包\
+          copy 一键启动.bat 交付包\
+          copy config.json 交付包\
+          copy digit_templates.json 交付包\
+
+      - name: 上传成品
+        uses: actions/upload-artifact@v4
+        with:
+          name: 守护星座-Windows
+          path: 交付包/*
