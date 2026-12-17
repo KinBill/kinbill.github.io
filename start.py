@@ -43,44 +43,11 @@ def main():
     banner("守护星座 · 一键自动连线")
     cfg = A.load_cfg()
 
-    # 0) 划线方式选择：优先用上次成功后记住的方式，回车即可；也可手动指定
-    saved_mode = cfg.get("input_mode", "stable")
-    saved_label = A.MODE_LABELS.get(saved_mode, saved_mode)
-    banner("选择划线方式")
-    print("  上次记住的方式：%s（%s）" % (saved_mode, saved_label))
-    print()
-    print("  [回车] 直接用上次记住的方式（推荐，不会再探测）")
-    print("  [1] 重新自动探测（换了模拟器/或上次没连上时选这个）")
-    print("  [2] motionevent 极速")
-    print("  [3] 逐点点击 tap（雷电9 上常有效）")
-    print("  [4] 逐段滑动 swipe")
-    print("  [5] 单会话连续下发（默认稳速）")
-    print("  [6] motionevent 慢速")
-    try:
-        choice = input("\n请选择，直接回车沿用上次方式: ").strip()
-    except Exception:
-        choice = ""
-    presets = {
-        "2": {"input_mode": "motionevent", "interp_steps": 1, "swipe_step_ms": 20,
-              "down_hold_ms": 50, "up_hold_ms": 40},
-        "3": {"input_mode": "tap"},
-        "4": {"input_mode": "swipe"},
-        "5": {"input_mode": "stable", "interp_steps": 1, "swipe_step_ms": 20,
-              "down_hold_ms": 50, "up_hold_ms": 40},
-        "6": {"input_mode": "motionevent", "interp_steps": 2, "swipe_step_ms": 40,
-              "down_hold_ms": 100, "up_hold_ms": 80},
-    }
-    if choice == "1":
-        cfg["auto_probe_input"] = True
-        print("\n→ 本次将自动探测，成功后会记住，下次回车即可。")
-    elif choice in presets:
-        cfg.update(presets[choice])
-        cfg["auto_probe_input"] = False
-        A.remember_input_mode(cfg, "启动菜单选择")
-        print("\n→ 已切换到：%s，并已记住。" % A.MODE_LABELS.get(cfg["input_mode"], cfg["input_mode"]))
-    else:
-        cfg["auto_probe_input"] = False
-        print("\n→ 沿用上次方式：%s" % saved_label)
+    # 划线方式统一走 auto：实测设备能力自动选（雷电9/Android9 回退 swipe）。
+    # 不再弹出选择菜单——避免对方误选 motionevent/stable 这些在部分机型上不工作的模式。
+    cfg["input_mode"] = "auto"
+    cfg["auto_probe_input"] = False
+    print("\n划线方式：自动检测（无需选择）")
 
     # 1) 自动检测 adb + 设备（config 里手填的优先，失败则自动搜索）
     banner("第 1 步：自动检测模拟器")
