@@ -1,7 +1,7 @@
 {
   "adb": "",
   "device": "",
-  "_input_mode_note": "auto=实测设备能力自动选(推荐);雷电9/Android9没有input motionevent命令,必须回退swipe;勿强制stable/motionevent",
+  "_input_mode_note": "auto=实测设备能力自动选(推荐);雷电9/Android9无input motionevent,自动改用底层sendevent连续手势;首局会探测并记住真正生效的方式",
   "input_mode": "auto",
   "capture_raw": true,
   "board_poll_ms": 250,
@@ -10,7 +10,7 @@
   "group_gap_ms": 30,
   "down_hold_ms": 50,
   "up_hold_ms": 40,
-  "auto_probe_input": false,
+  "auto_probe_input": true,
   "verify_after_group": true,
   "auto_start": true,
   "auto_skip_tutorial": true,

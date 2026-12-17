@@ -43,11 +43,19 @@ def main():
     banner("守护星座 · 一键自动连线")
     cfg = A.load_cfg()
 
-    # 划线方式统一走 auto：实测设备能力自动选（雷电9/Android9 回退 swipe）。
-    # 不再弹出选择菜单——避免对方误选 motionevent/stable 这些在部分机型上不工作的模式。
-    cfg["input_mode"] = "auto"
-    cfg["auto_probe_input"] = False
-    print("\n划线方式：自动检测（无需选择）")
+    # 划线方式统一走 auto：实测设备能力自动选。
+    # 雷电9/Android9 无 input motionevent，会自动改用底层 sendevent 连续手势；
+    # 首局探测哪种方式真正能消除，记住后沿用。无需弹出菜单。
+    # 若 config 里已记住探测出的生效模式（如 sendevent90），直接沿用，不再强制改回 auto。
+    _remembered = cfg.get("input_mode", "auto")
+    if _remembered not in ("auto", "stable", "motionevent", None, ""):
+        cfg["input_mode"] = _remembered
+        cfg["auto_probe_input"] = False
+        print("\n划线方式：沿用上次自检生效的方式（%s）" % _remembered)
+    else:
+        cfg["input_mode"] = "auto"
+        cfg["auto_probe_input"] = True
+        print("\n划线方式：自动检测（首局会自检哪种划线能消除，无需选择）")
 
     # 1) 自动检测 adb + 设备（config 里手填的优先，失败则自动搜索）
     # 回到第一版行为：只取第一个在线设备，不逐个抓屏打分。

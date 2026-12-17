@@ -87,6 +87,9 @@ INPUT_KEYS = ("input_mode", "interp_steps", "swipe_step_ms",
 
 MODE_LABELS = {
     "auto": "自动检测(推荐)",
+    "sendevent": "底层sendevent直连",
+    "sendevent90": "底层sendevent旋转90",
+    "sendevent270": "底层sendevent旋转270",
     "stable": "单会话连续下发",
     "motionevent": "motionevent 拼接",
     "tap": "逐点点击 tap",
@@ -231,7 +234,21 @@ class ADB:
             return
         mode = cfg.get("input_mode", "auto")
         if mode == "auto":
-            mode = "motionevent" if self._supports_motionevent() else "swipe"
+            # Android9(雷电9)没有 input motionevent；逐段 swipe 只会高亮不消除。
+            # 优先用底层 sendevent 画真正连续的手势（唯一能在 Android9 上连成线的办法）。
+            if self._supports_motionevent():
+                mode = "motionevent"
+            elif self._touch_info():
+                mode = "sendevent"
+            else:
+                mode = "swipe"
+
+        if mode in ("sendevent", "sendevent90", "sendevent270"):
+            rot = {"sendevent": 0, "sendevent90": 90, "sendevent270": 270}[mode]
+            if self.draw_sendevent(pts, cfg, rot):
+                return
+            # sendevent 不可用（无 root / 找不到触摸设备）时回退到逐段 swipe
+            mode = "swipe"
 
         if mode == "tap":
             # 逐点点击：用兼容性最好的 input tap（已验证在雷电9上生效）。
@@ -279,6 +296,7 @@ class ADB:
                 self.swipe(a[0], a[1], b[0], b[1], max(60, cfg.get("swipe_step_ms", 30) * 3))
 
     _me_cache = None
+    _touch_cache = None  # None=未探测；False=不可用；tuple=可用
 
     def _supports_motionevent(self):
         if ADB._me_cache is not None:
@@ -290,6 +308,92 @@ class ADB:
         ok = "motionevent" in text.lower()
         ADB._me_cache = ok
         return ok
+
+    # ---- 底层 sendevent 连续手势（雷电9/Android9 无 motionevent 时的正解）----
+    def _touch_info(self):
+        """解析 getevent -il，返回 (设备节点, xmax, ymax)；失败返回 None。
+        需要 root（雷电/MuMu 的 adb shell 默认 root）。"""
+        if ADB._touch_cache is not None:
+            return ADB._touch_cache if ADB._touch_cache is not False else None
+        result = None
+        try:
+            out, rc, err = self._run(["shell", "getevent", "-il"], timeout=10)
+            text = (out or "") + "\n" + (err or "")
+            node = None
+            xmax = ymax = None
+            for ln in text.splitlines():
+                s = ln.strip()
+                m = re.search(r"add device\s+\d+:\s*(/dev/input/event\d+)", s)
+                if m:
+                    # 进入新设备块：若上一块已收集到 X/Y，就用它
+                    if node and xmax and ymax:
+                        result = (node, xmax, ymax)
+                        break
+                    node = m.group(1)
+                    xmax = ymax = None
+                    continue
+                # 形如: 0035 : value ... min 0 max 1279 ...   (0x35=ABS_MT_POSITION_X)
+                if "0x35" in s or re.search(r"\b0035\b", s):
+                    mm = re.search(r"max\s+(\d+)", s)
+                    if mm:
+                        xmax = int(mm.group(1))
+                if "0x36" in s or re.search(r"\b0036\b", s):
+                    mm = re.search(r"max\s+(\d+)", s)
+                    if mm:
+                        ymax = int(mm.group(1))
+            if node and xmax and ymax and result is None:
+                result = (node, xmax, ymax)
+        except Exception:
+            result = None
+        ADB._touch_cache = result if result else False
+        return result
+
+    def draw_sendevent(self, points, cfg, rotate=0):
+        """用底层 sendevent 在触摸设备上画一条连续轨迹（DOWN->MOVE..->UP 同会话）。
+        rotate: 0 直连 / 90 / 270，用来适配 wm size 竖屏但游戏横屏的坐标旋转。
+        返回 True 表示命令已下发。"""
+        info = self._touch_info()
+        if not info:
+            return False
+        node, dev_w, dev_h = info
+        W = float(cfg.get("screen_w") or 1280)
+        H = float(cfg.get("screen_h") or 720)
+
+        def to_dev(x, y):
+            tx = x / W if W else 0.0
+            ty = y / H if H else 0.0
+            if rotate == 90:      # 设备竖屏、画面横屏：顺/逆时针两种，交给探测挑对的
+                dx, dy = dev_w * ty, dev_h * (1.0 - tx)
+            elif rotate == 270:
+                dx, dy = dev_w * (1.0 - ty), dev_h * tx
+            else:
+                dx, dy = dev_w * tx, dev_h * ty
+            return int(max(0, min(dev_w, dx))), int(max(0, min(dev_h, dy)))
+
+        pts = [to_dev(x, y) for x, y in points]
+        # 相邻格之间插值，避免被判成瞬移
+        interp = max(1, int(cfg.get("interp_steps", 2)))
+        move_pts = []
+        for a, b in zip(pts, pts[1:]):
+            for s in range(1, interp + 1):
+                t = s / float(interp)
+                move_pts.append((int(a[0] + (b[0] - a[0]) * t),
+                                 int(a[1] + (b[1] - a[1]) * t)))
+        step = max(0.020, float(cfg.get("swipe_step_ms", 20)) / 1000.0)
+
+        def se(t, c, v):
+            return "sendevent %s %d %d %d" % (node, t, c, int(v))
+
+        # ABS_MT_SLOT=0(0x2f=47) / TRACKING_ID(0x39=57) / X(0x35=53) / Y(0x36=54)
+        # BTN_TOUCH(0x14a=330, type 1) / SYN_REPORT(type 0 code 0)
+        cmds = [se(3, 47, 0), se(3, 57, 1),
+                se(3, 53, pts[0][0]), se(3, 54, pts[0][1]),
+                se(1, 330, 1), se(0, 0, 0)]
+        for (x, y) in move_pts:
+            cmds += [se(3, 53, x), se(3, 54, y), se(0, 0, 0), "sleep %.3f" % step]
+        cmds += [se(3, 57, -1), se(1, 330, 0), se(0, 0, 0)]
+        self._shell_script("; ".join(cmds), timeout=30)
+        return True
 
 
 def input_diagnostics(adb):
@@ -930,7 +1034,9 @@ def play_round(adb, cfg, tpls, frame, max_rounds=None):
     # 自适应注入：第一组连完后抓屏比对棋盘，若没消除就依次换方式重试，
     # 找到这台机器真正生效的方式后固定下来。彻底摆脱"猜参数/赌机型"。
     probes = [
-        ("当前配置", {}),
+        ("底层sendevent直连", {"input_mode": "sendevent"}),
+        ("底层sendevent旋转90", {"input_mode": "sendevent90"}),
+        ("底层sendevent旋转270", {"input_mode": "sendevent270"}),
         ("motionevent慢速", {"input_mode": "motionevent", "interp_steps": 2,
                              "swipe_step_ms": 40, "down_hold_ms": 100, "up_hold_ms": 80}),
         ("逐点点击tap", {"input_mode": "tap"}),
