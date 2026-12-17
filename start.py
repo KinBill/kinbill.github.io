@@ -161,6 +161,12 @@ def main():
     except Exception as e:
         print("[警告] 读取画面失败（不影响继续）:", e)
 
+    # 2.5) 打印触控注入能力诊断：对方把整段截图发回，即可一次性确诊用哪种方式
+    try:
+        A.input_diagnostics(adb)
+    except Exception as e:
+        print("[诊断] 打印失败（不影响连线）:", e)
+
     # 3) 开始自动连线（与 `autoplay.py run` 完全相同的逻辑）
     banner("第 3 步：开始自动连线（Ctrl+C 停止）")
     print("把游戏切到「守护星座」棋盘界面，然后不要再动鼠标。\n")

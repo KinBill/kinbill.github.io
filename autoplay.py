@@ -86,7 +86,8 @@ INPUT_KEYS = ("input_mode", "interp_steps", "swipe_step_ms",
               "down_hold_ms", "up_hold_ms", "group_gap_ms")
 
 MODE_LABELS = {
-    "stable": "单会话连续下发(默认)",
+    "auto": "自动检测(推荐)",
+    "stable": "单会话连续下发",
     "motionevent": "motionevent 拼接",
     "tap": "逐点点击 tap",
     "swipe": "逐段滑动 swipe",
@@ -289,6 +290,61 @@ class ADB:
         ok = "motionevent" in text.lower()
         ADB._me_cache = ok
         return ok
+
+
+def input_diagnostics(adb):
+    """打印本机触控注入能力，用于远程确诊。所有命令无副作用（DOWN 立即 UP，坐标 1,1）。"""
+    print()
+    print("===== 触控注入诊断（请把整段截图发回）=====")
+    try:
+        o, rc, err = adb._run(["shell", "getprop", "ro.build.version.release"], timeout=8)
+        print("Android 版本:", (o or "").strip() or "(空)")
+        o, rc, err = adb._run(["shell", "getprop", "ro.product.model"], timeout=8)
+        print("机型:", (o or "").strip() or "(空)")
+    except Exception as e:
+        print("机型信息失败:", e)
+    try:
+        w, h = adb.screen_size()
+        print("wm size: %dx%d" % (w, h))
+        frame = adb.capture()
+        hh, ww = frame.shape[:2]
+        print("抓屏帧: %dx%d" % (ww, hh))
+    except Exception as e:
+        print("分辨率失败:", e)
+    # input 帮助是否含 motionevent
+    try:
+        o, rc, err = adb._run(["shell", "input"], timeout=8)
+        txt = ((o or "") + "\n" + (err or "")).lower()
+        print("input help 含 motionevent:", "motionevent" in txt)
+    except Exception as e:
+        print("input help 失败:", e)
+    tests = [
+        ("input motionevent", ["shell", "input", "motionevent", "DOWN", "5", "5"],
+         ["shell", "input", "motionevent", "UP", "5", "5"]),
+        ("input touchscreen motionevent", ["shell", "input", "touchscreen", "motionevent", "DOWN", "5", "5"],
+         ["shell", "input", "touchscreen", "motionevent", "UP", "5", "5"]),
+        ("input swipe", ["shell", "input", "swipe", "5", "5", "6", "6", "30"], None),
+    ]
+    for name, dn, up in tests:
+        try:
+            o, rc, err = adb._run(dn, timeout=8)
+            if up:
+                adb._run(up, timeout=8)
+            print("  %-30s rc=%d err=%s" % (name, rc, (err or "").strip()[:70]))
+        except Exception as e:
+            print("  %-30s 异常 %s" % (name, e))
+    try:
+        o, rc, err = adb._run(["shell", "id"], timeout=8)
+        print("id: %s" % (o.strip()[:60]))
+        o, rc, err = adb._run(["shell", "getevent", "-il"], timeout=8)
+        touches = [ln.strip() for ln in (o + "\n" + err).splitlines()
+                   if "ABS_MT_POSITION" in ln]
+        print("触摸设备 ABS 行 %d 条:" % len(touches))
+        for ln in touches[:6]:
+            print("    " + ln[:110])
+    except Exception as e:
+        print("getevent 失败: %s" % e)
+    print("===== 诊断结束 =====")
 
 
 # ---------------------------------------------------------------- 数字模板
