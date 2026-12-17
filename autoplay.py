@@ -213,31 +213,20 @@ class ADB:
         hold_d = float(cfg.get("down_hold_ms", 25)) / 1000.0
         hold_u = float(cfg.get("up_hold_ms", 25)) / 1000.0
 
-        if mode == "stable":
-            # 稳速档（发给别人默认用）：每条 motionevent 独立下发，间隔够长，
-            # 让游戏把整条路径采样成一次连续拖拽。部分模拟器(雷电9/Android9)上，
-            # 极速档把几十条命令拼成一条 shell 脚本会导致 MOVE 丢失、路径被拆断，
-            # 表现就是"选中两三格但不消除"。这里逐条执行 + 足够间隔，稳定优先。
-            self._run(["shell", "input", "motionevent", "DOWN", str(pts[0][0]), str(pts[0][1])])
-            if hold_d > 0:
-                time.sleep(hold_d)
-            for (x, y) in move_pts:
-                self._run(["shell", "input", "motionevent", "MOVE", str(x), str(y)])
-                if step_ms > 0:
-                    time.sleep(step_ms / 1000.0)
-            if hold_u > 0:
-                time.sleep(hold_u)
-            self._run(["shell", "input", "motionevent", "UP", str(pts[-1][0]), str(pts[-1][1])])
-        elif mode == "motionevent":
-            # 极速档：所有命令拼成一条 shell 脚本一次下发，速度快但部分机型会丢 MOVE。
+        if mode in ("stable", "motionevent"):
+            # 关键：DOWN/MOVE/UP 必须拼成一条 shell 脚本、在一次 adb shell 会话里
+            # 连续执行，系统才会把它们当成同一次手势。逐条独立下发(每次都是新会话)
+            # 会让手势被拆散，表现就是"棋盘纹丝不动、连高亮都没有"。
+            # 间隔也不能太小：低于一帧(~16ms)时游戏采样不到中间 MOVE，路径会断在
+            # 起点附近(表现是"只高亮两三格")。取 >=20ms，默认约 28ms。
+            step_ms = max(20.0, step_ms)
             step = step_ms / 1000.0
             cmds = ["input motionevent DOWN %d %d" % pts[0]]
             if hold_d > 0:
                 cmds.append("sleep %.3f" % hold_d)
             for (x, y) in move_pts:
                 cmds.append("input motionevent MOVE %d %d" % (x, y))
-                if step_ms > 0:
-                    cmds.append("sleep %.3f" % step)
+                cmds.append("sleep %.3f" % step)
             if hold_u > 0:
                 cmds.append("sleep %.3f" % hold_u)
             cmds.append("input motionevent UP %d %d" % pts[-1])
