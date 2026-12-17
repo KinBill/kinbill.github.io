@@ -5,6 +5,9 @@ on:
   push:
     tags: ['v*']              # 打 v 开头的标签也会触发
 
+permissions:
+  contents: write             # 允许自动发布 Release
+
 jobs:
   build:
     runs-on: windows-latest
@@ -40,3 +43,14 @@ jobs:
         with:
           name: 守护星座-Windows
           path: 交付包/*
+
+      - name: 压缩交付包
+        run: Compress-Archive -Path 交付包\* -DestinationPath guardian-windows.zip
+
+      - name: 发布到 Release（公开可下载，可用镜像加速）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: 守护星座 Windows 版
+          body: 解压后把 4 个文件放同一文件夹，双击「一键启动.bat」即可运行，无需 Python。
+          files: guardian-windows.zip
