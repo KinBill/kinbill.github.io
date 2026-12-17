@@ -10,6 +10,7 @@
   "group_gap_ms": 30,
   "down_hold_ms": 50,
   "up_hold_ms": 40,
+  "auto_probe_input": true,
   "verify_after_group": true,
   "auto_start": true,
   "auto_skip_tutorial": true,

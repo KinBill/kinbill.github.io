@@ -200,6 +200,15 @@ class ADB:
         if mode == "auto":
             mode = "motionevent" if self._supports_motionevent() else "swipe"
 
+        if mode == "tap":
+            # 逐点点击：用兼容性最好的 input tap（已验证在雷电9上生效）。
+            # 部分连线消除游戏支持「点起点→依次点相邻格」的点选式连线。
+            # 作为自适应探测的候选之一，专门对付 motionevent 失效的机型。
+            for (x, y) in pts:
+                self._run(["shell", "input", "tap", str(x), str(y)])
+                time.sleep(0.06)
+            return
+
         # 相邻两格之间插值多个 MOVE 点，模拟真实手指滑动，
         # 让游戏把整条路径识别为一次连续拖拽，而非瞬移。
         interp = max(1, int(cfg.get("interp_steps", 4)))
@@ -830,12 +839,61 @@ def play_round(adb, cfg, tpls, frame, max_rounds=None):
     print("[策略] 不计算总分、不做任何预判，直接连完全部 %d 组" % len(groups))
 
     done = 0
+    # 自适应注入：第一组连完后抓屏比对棋盘，若没消除就依次换方式重试，
+    # 找到这台机器真正生效的方式后固定下来。彻底摆脱"猜参数/赌机型"。
+    probes = [
+        ("当前配置", {}),
+        ("motionevent慢速", {"input_mode": "motionevent", "interp_steps": 2,
+                             "swipe_step_ms": 40, "down_hold_ms": 100, "up_hold_ms": 80}),
+        ("逐点点击tap", {"input_mode": "tap"}),
+        ("逐段滑动swipe", {"input_mode": "swipe"}),
+    ]
+    use_cfg = cfg
+    probed = not cfg.get("auto_probe_input", True)  # 关闭探测则直接用当前配置
     for gi, g in enumerate(groups, 1):
         pts = [(cx[i % COLS], cy[i // COLS]) for i in g]
         print("[操作] 组 %d/%d 长度=%d" % (gi, len(groups), len(g)))
-        adb.draw_path(pts, cfg)
+        adb.draw_path(pts, use_cfg)
+        if gi == 1 and not probed:
+            # 等消除动画完成后抓屏，看第一格是否真的被消掉（该位置数字变化）
+            time.sleep(0.6)
+            try:
+                after = adb.capture()
+                g2, _, _, _ = board_state(after, tpls)
+                changed = sum(1 for i in g
+                              if g2 and i // COLS < ROWS
+                              and g2[i // COLS][i % COLS] != grid[i // COLS][i % COLS])
+                if changed >= max(1, len(g) // 2):
+                    print("[探测] 当前配置生效，沿用（变化%d格）" % changed)
+                    probed = True
+                else:
+                    print("[探测] 当前配置无消除（变化%d格），依次尝试其它注入方式..." % changed)
+                    for name, patch in probes[1:]:
+                        use_cfg = dict(cfg)
+                        use_cfg.update(patch)
+                        print("[探测] 尝试：%s" % name)
+                        adb.draw_path(pts, use_cfg)
+                        time.sleep(0.6)
+                        after2 = adb.capture()
+                        g3, _, _, _ = board_state(after2, tpls)
+                        changed2 = sum(1 for i in g
+                                       if g3 and i // COLS < ROWS
+                                       and g3[i // COLS][i % COLS] != grid[i // COLS][i % COLS])
+                        if changed2 >= max(1, len(g) // 2):
+                            print("[探测] ✓「%s」生效（变化%d格），后续全部沿用此方式" % (name, changed2))
+                            probed = True
+                            break
+                        else:
+                            print("[探测] 「%s」无效（变化%d格）" % (name, changed2))
+                    if not probed:
+                        use_cfg = cfg
+                        print("[探测] 所有方式均未观察到消除，仍按当前配置继续（请反馈录屏）")
+            except Exception as e:
+                print("[探测] 抓屏比对失败(%s)，按当前配置继续" % e)
+                use_cfg = cfg
+                probed = True
         done += 1
-        time.sleep(cfg.get("group_gap_ms", 250) / 1000.0)
+        time.sleep(use_cfg.get("group_gap_ms", 250) / 1000.0)
         if max_rounds and done >= max_rounds:
             break
 
