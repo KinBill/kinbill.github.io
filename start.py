@@ -50,11 +50,14 @@ def main():
     print("\n划线方式：自动检测（无需选择）")
 
     # 1) 自动检测 adb + 设备（config 里手填的优先，失败则自动搜索）
+    # 回到第一版行为：只取第一个在线设备，不逐个抓屏打分。
+    # 多设备逐个 connect/capture 会干扰 adb 连接、拖慢启动（实测 26s 才到第3步）；
+    # 已验证能点入场、能高亮的第一版正是用这种方式。
     banner("第 1 步：自动检测模拟器")
     prefer_adb = cfg.get("adb") if cfg.get("adb") not in (None, "", "adb") else None
     prefer_dev = cfg.get("device") if cfg.get("device") not in (None, "", "127.0.0.1:5555") else None
     try:
-        candidates = autodetect.detect_all(
+        adb_path, device, info = autodetect.detect(
             prefer_adb=prefer_adb, prefer_device=prefer_dev, log=print)
     except Exception as e:
         banner("检测失败")
@@ -62,51 +65,6 @@ def main():
         print("\n请把上面这段提示截图发给提供方，或在 config.json 里手动填 adb/device。")
         input("\n按回车键退出...")
         return 1
-
-    if not candidates:
-        banner("检测失败")
-        print("没有找到在线的模拟器设备。请确认模拟器已启动并进入游戏。")
-        input("\n按回车键退出...")
-        return 1
-
-    # 多个模拟器：逐个抓屏，自动选正在显示棋盘的那台
-    if len(candidates) == 1:
-        adb_path, device = candidates[0]
-        print("\n[OK] 只发现一台模拟器，直接使用: %s" % device)
-    else:
-        print("\n[提示] 发现 %d 台在线模拟器，正在识别哪台在游戏界面..." % len(candidates))
-        # config 里手动指定的设备优先，直接采用，不再逐个判断
-        forced = None
-        if prefer_dev:
-            for a, d in candidates:
-                if d == prefer_dev:
-                    forced = (a, d)
-                    break
-        if forced:
-            adb_path, device = forced
-            print("[OK] 采用 config.json 指定的设备: %s" % device)
-        else:
-            scored = []
-            for a, d in candidates:
-                desc = autodetect.describe_devices(a, d)
-                sc = board_score(a, d, cfg)
-                scored.append((sc, a, d, desc))
-                print("   - %s  →  棋盘匹配度 %d" % (desc, sc))
-            scored.sort(key=lambda x: -x[0])
-            best = scored[0]
-            # 有多台都在显示棋盘时，列出让玩家确认，避免连错
-            ties = [s for s in scored if s[0] == best[0] and s[0] >= 100]
-            if len(ties) > 1:
-                banner("多台都在游戏界面，请选一台")
-                for i, (_, _, d, desc) in enumerate(ties, 1):
-                    print("   [%d] %s" % (i, desc))
-                choice = input("\n输入序号回车（默认 1）: ").strip()
-                idx = int(choice) - 1 if choice.isdigit() else 0
-                idx = max(0, min(idx, len(ties) - 1))
-                _, adb_path, device, _ = ties[idx]
-            else:
-                adb_path, device = best[1], best[2]
-            print("\n[OK] 自动选中游戏界面: %s (匹配度 %d)" % (device, best[0]))
 
     cfg["adb"] = adb_path
     cfg["device"] = device
@@ -127,12 +85,6 @@ def main():
             return 1
     except Exception as e:
         print("[警告] 读取画面失败（不影响继续）:", e)
-
-    # 2.5) 打印触控注入能力诊断：对方把整段截图发回，即可一次性确诊用哪种方式
-    try:
-        A.input_diagnostics(adb)
-    except Exception as e:
-        print("[诊断] 打印失败（不影响连线）:", e)
 
     # 3) 开始自动连线（与 `autoplay.py run` 完全相同的逻辑）
     banner("第 3 步：开始自动连线（Ctrl+C 停止）")
