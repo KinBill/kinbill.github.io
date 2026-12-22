@@ -1,0 +1,44 @@
+name: 构建 伤害HUD Windows exe
+
+on:
+  workflow_dispatch:          # 手动点按钮触发
+  push:
+    tags: ['hud-*']           # 打 hud- 开头的标签也触发
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖（含 ddddocr/onnxruntime 模型）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ddddocr==1.6.1" "onnxruntime" "opencv-python" "numpy" "pillow" "pyinstaller"
+
+      - name: 打包 exe
+        run: |
+          pyinstaller --clean --noconfirm --onefile --console --name "伤害HUD" `
+            --hidden-import cv2 --hidden-import numpy --hidden-import ddddocr `
+            --hidden-import onnxruntime --hidden-import tkinter `
+            --collect-all cv2 --collect-all ddddocr --collect-all onnxruntime `
+            --add-data "warn_banner_tpl.png;." --add-data "config.json;." `
+            --add-data "digit_templates.json;." `
+            hud_launcher.py
+
+      - name: 整理交付包
+        run: |
+          mkdir 交付包
+          copy dist\伤害HUD.exe 交付包\
+          copy config.json 交付包\
+          copy 使用说明-伤害HUD.txt 交付包\
+
+      - name: 上传成品
+        uses: actions/upload-artifact@v4
+        with:
+          name: 伤害HUD-Windows
+          path: 交付包/*
