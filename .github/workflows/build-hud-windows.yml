@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write        # 允许创建 Release 并上传 asset
     steps:
       - uses: actions/checkout@v4
 
@@ -37,8 +39,22 @@ jobs:
           copy config.json 交付包\
           copy 使用说明-伤害HUD.txt 交付包\
 
-      - name: 上传成品
+      - name: 压缩交付包
+        run: Compress-Archive -Path 交付包\* -DestinationPath 伤害HUD-Windows.zip
+
+      - name: 上传成品（Actions artifact）
         uses: actions/upload-artifact@v4
         with:
           name: 伤害HUD-Windows
           path: 交付包/*
+
+      - name: 发布 Release（免认证直链，可直接发给对方）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hud-v1.0
+          name: 伤害HUD Windows 版（雷电模拟器）
+          body: |
+            双击「伤害HUD.exe」即可，自动检测雷电模拟器。
+            雷电分辨率请设为横屏 16:9（推荐 1280x720）。
+            详见包内「使用说明-伤害HUD.txt」。
+          files: 伤害HUD-Windows.zip
